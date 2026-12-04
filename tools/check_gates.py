@@ -53,6 +53,7 @@ EXPECTED = {
     "tests/test_runtime_loop.py",   # runtime_loop 契约/RED-GREEN 离线测试
     "tests/test_call_guard.py",     # call_guard 畸形输入零崩溃测试
     "tests/test_docker_sandbox_skip.py",  # 沙箱跳过判据（镜像缺失≠隔离破损）
+    "tests/test_check_gates_structure.py",  # A1 结构判据纯函数单测（fake 仓库造漂移）
     "pyproject.toml",               # pytest 配置（testpaths=tests, pythonpath=tools）
     ".github/workflows/ci.yml",     # CI：pytest + A1-A3 门 + selftest
     "PREREG.md",                    # 预注册规格（H1-H3 假设/成功标准/边界）
@@ -108,16 +109,28 @@ def fail(msg):
     sys.exit(1)
 
 
+def file_set_drift(actual, expected):
+    """A1 结构判据的纯函数：返回越轨描述，无漂移返回 None。
+
+    底物是「仓库提交了哪些文件」，与 git 状态无关——所以这里只收集合，
+    由调用方决定集合从 `git ls-files` 还是别处来（单测用它造 fake 仓库）。
+    """
+    extra = sorted(set(actual) - set(expected))
+    missing = sorted(set(expected) - set(actual))
+    if not extra and not missing:
+        return None
+    return f"A1 file set drift: extra={extra} missing={missing}"
+
+
 def main():
     # 底物取 git 跟踪集，不取 rglob：rglob 会把本机 .pytest_cache/ 与本地
     # 生成的 Makefile 当"多余文件"，那是工作树噪声，不是仓库结构。
     # 判"仓库结构有没有漂移"的底物只能是它提交了哪些文件。
     tracked = subprocess.run(["git", "ls-files"], cwd=REPO,
                              capture_output=True, text=True, check=True).stdout.split()
-    actual = set(tracked)
-    if actual != EXPECTED:
-        fail(f"A1 file set drift: extra={sorted(actual - EXPECTED)} "
-             f"missing={sorted(EXPECTED - actual)}")
+    drift = file_set_drift(tracked, EXPECTED)
+    if drift:
+        fail(drift)
     print(f"PASS [A1] structure: {len(EXPECTED)} files present, no drift")
 
     for d in ["docs/W1-environment.md", "docs/W2-runtime.md",
