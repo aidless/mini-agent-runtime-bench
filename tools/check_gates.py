@@ -65,6 +65,11 @@ EXPECTED = {
     ".github/workflows/publish.yml",    # 发布流水线
     ".github/workflows/sast.yml",       # 静态安全扫描
     "SECURITY.md",                      # 安全策略声明
+    # 2026-12-04 补：三份已提交但漏登的文件（ee86b9f 加 editorconfig/gitattributes，
+    # 54d5996 加 Makefile）。在此之前，干净 clone 上 A1 必红——门自红，不是环境噪声。
+    ".editorconfig",                    # 编辑器口径
+    ".gitattributes",                   # 行尾/语言统计口径
+    "Makefile",                         # 一键重跑入口
 }
 
 CSV_HEADER = "trace_id,task_id,condition,run_id,flip_occurred,flip_type,evidence_path,notes"
