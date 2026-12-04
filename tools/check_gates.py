@@ -52,6 +52,7 @@ EXPECTED = {
     # A 级加固：离线测试 + CI + 打包 + 预注册（基础设施与规格，零 bench 语义）
     "tests/test_runtime_loop.py",   # runtime_loop 契约/RED-GREEN 离线测试
     "tests/test_call_guard.py",     # call_guard 畸形输入零崩溃测试
+    "tests/test_docker_sandbox_skip.py",  # 沙箱跳过判据（镜像缺失≠隔离破损）
     "pyproject.toml",               # pytest 配置（testpaths=tests, pythonpath=tools）
     ".github/workflows/ci.yml",     # CI：pytest + A1-A3 门 + selftest
     "PREREG.md",                    # 预注册规格（H1-H3 假设/成功标准/边界）
