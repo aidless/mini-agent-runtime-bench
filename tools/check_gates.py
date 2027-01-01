@@ -63,6 +63,7 @@ EXPECTED = {
     "tests/test_check_gates_structure.py",  # A1 结构判据纯函数单测（fake 仓库造漂移）
     "pyproject.toml",  # pytest 配置（testpaths=tests, pythonpath=tools）
     ".github/workflows/ci.yml",  # CI：pytest + A1-A3 门 + selftest
+    "PREREG-rescue-2.md",  # Design only. Track the file without claiming a run.
     "PREREG.md",  # 预注册规格（H1-H3 假设/成功标准/边界）
     # CI 与可复现环境（基础设施，无 bench 语义）
     "requirements.txt",  # 本仓的可选/开发依赖声明
