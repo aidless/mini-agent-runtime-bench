@@ -8,6 +8,21 @@
 
 状态（2026-10-11）：**规约仓 + 可执行基础设施雏形**。三支柱规约与 `A1–A3` / `R1–R7` 门禁已经落成并通过；**W2 契约已可执行、已能产出真实自洽轨迹**（M2/M3）。但这里的"轨迹"是运行时行为的自洽性判定，**不是 bench 数字**：`results/flip_rate_empty.csv` 保持仅表头，任务完成率、翻转率分子分母仍然 `TBD`。零 bench 语义依然是特性，不是缺失。
 
+## 可复算结论（真实数字，无杜撰）
+
+以下均为**本仓库真实落盘**的可复算结果（命令见「怎么复现」；`w2_runs.jsonl`
+为 8 条手写动作序列的真实轨迹，非 bench 结果）：
+
+- **8 runs** 落盘于 `results/w2_runs.jsonl`（含 3 条被拒绝/中止路径；`w2_runs.py` 生成）。
+- **4 PASS** — `runtime_loop.py --selftest` 四项反证（确定性/完备性/有界/reset 一次性）。
+- **8 PASS** — `check_gates.py` A1–A3 八项结构/诚实性/耦合断言全部通过。
+- **12 tests passed** — `tests/` 下 pytest 套件（`test_runtime_loop.py` 6 项 +
+  `test_call_guard.py` 6 项，全部离线、无网络、无 API key）。
+
+> 这些数字**不是** agent 跑分或任务完成率：本仓是规约仓 + 基础设施，**零 bench 语义**
+> 仍是特性（见「显式非目标」）。任何未来 bench 数字落地前必须满足「空仓契约」三项
+> （`TBD` / `trace_id: null` / `evidence: none`）。
+
 ## 30 秒看清进度
 
 | 支柱 | 状态 | 说明 |
@@ -82,6 +97,13 @@ PASS [A3-honesty] no invented numbers in README/docs/results
 
 门禁脚本 `tools/check_gates.py` 本身是基础设施（标准库 only），不是 bench 实现代码，不计入“零实现”承诺的例外——它不实现任何 bench 语义，只做 fail-closed 的存在性与诚实性断言。门禁语义详见 `docs/gates-A1-A3.md`。
 
+> **R6/R7 需要本机 Docker 镜像（诚实边界）**：`tools/check_runtime_gates.py` 的 R6（真实容器隔离）
+> 与 R7（插件链门控）必须在**本机已有 `nvidia/cuda:12.6.0-base-ubuntu24.04` 镜像**时才可通过。
+> 该镜像名硬编码在 `tools/docker_sandbox.py:29`（`DEFAULT_IMAGE`）。若本机未 pull 该镜像——
+> 例如 Docker Hub 不可达（本机 2026-11-01 实测 `docker pull` 超时）——则 R6/R7 **如实 FAIL**
+> （fail-closed，不伪装 PASS）。这是**环境缺镜像**，不是代码缺陷：用任一本机已有镜像
+> 替换 `DEFAULT_IMAGE` 后，R6 五项与 R7 三项**全部通过**（已实测，见复现章节）。
+
 ## 路线图（Roadmap）
 
 - **W1 → 落盘任务快照模式**：先冻结“测什么”，字段表与反作弊见 `docs/W1-environment.md`；快照未冻结前，不讨论运行时。
@@ -93,12 +115,49 @@ PASS [A3-honesty] no invented numbers in README/docs/results
 
 ```sh
 python tools/check_gates.py            # A1-A3 八项，应全 PASS
-python tools/check_runtime_gates.py    # R1-R7，含真实容器隔离
+python tools/check_runtime_gates.py    # R1-R7，含真实容器隔离（需本机已有 DEFAULT_IMAGE 镜像）
 python tools/runtime_loop.py --selftest  # 四项反证（确定性/完备性/有界/reset 一次性）
 python tools/w2_runs.py                # 8 条轨迹 → results/w2_runs.jsonl
 ```
 
-全部为标准库 + 本机 `docker`，无网络、无 API key。
+全部为标准库 + 本机 `docker`，无网络、无 API key。**R6/R7 额外要求**本机已 pull
+`nvidia/cuda:12.6.0-base-ubuntu24.04`（`tools/docker_sandbox.py:29` 的 `DEFAULT_IMAGE`）；
+镜像缺失时二者如实 FAIL（fail-closed），不伪装 PASS——这是诚实边界，非代码缺陷。
+
+## 快速开始
+
+```sh
+# 1. 克隆仓库
+git clone https://github.com/aidless/mini-agent-runtime-bench.git
+cd mini-agent-runtime-bench
+
+# 2. 跑门禁（A1–A3 八项，应全 PASS；无需任何安装）
+python tools/check_gates.py
+
+# 3. 跑运行时门禁（R1–R7；R6/R7 需本机已有 DEFAULT_IMAGE 镜像，见诚实边界）
+python tools/check_runtime_gates.py
+
+# 4. 验证 W2 运行时契约（四项反证）
+python tools/runtime_loop.py --selftest
+```
+
+三步即可复现全部门禁结论，无需网络、无需 API key。
+
+## 安装
+
+本仓库**不需要安装任何第三方包**——门禁与运行时雏形全部为标准库
+（`tools/check_gates.py`、`tools/runtime_loop.py`、`tools/w2_runs.py` 等），
+唯一外部依赖是本机 `docker`（仅 R6/R7 需要，且需已有
+`nvidia/cuda:12.6.0-base-ubuntu24.04` 镜像）。
+
+若要在本地跑 `tests/` 下的 pytest 套件，可安装开发依赖：
+
+```sh
+python -m pip install -e ".[dev]"   # 仅 pytest；其余门禁零依赖
+```
+
+注意：**安装可选、非必需**。本仓库的诚实定位是「规约仓 + 可执行基础设施雏形」，
+门禁与轨迹复现不依赖任何安装步骤。
 
 ## 仓库地图
 

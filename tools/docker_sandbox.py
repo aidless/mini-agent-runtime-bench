@@ -24,7 +24,8 @@
 import os
 import subprocess
 
-__all__ = ["DEFAULT_IMAGE", "run_in_sandbox", "sandbox_available"]
+__all__ = ["DEFAULT_IMAGE", "image_present", "run_in_sandbox",
+            "sandbox_available", "sandbox_skip_reason"]
 
 DEFAULT_IMAGE = "nvidia/cuda:12.6.0-base-ubuntu24.04"
 DEFAULT_TIMEOUT = 20
@@ -39,6 +40,29 @@ def sandbox_available():
         return p.returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
+
+
+def image_present(image=DEFAULT_IMAGE, timeout=10):
+    """镜像是否已在本地。缺席时 docker 会隐式 pull，卡满 timeout 才失败——必须先探。"""
+    try:
+        p = subprocess.run(["docker", "image", "inspect", image],
+                           capture_output=True, text=True, timeout=timeout)
+        return p.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def sandbox_skip_reason(daemon_ok, image_ok, image=DEFAULT_IMAGE):
+    """纯函数：None=可跑；否则给出跳过原因（带补救命令）。
+
+    「daemon 不可用」与「镜像不在本地」都是**前置条件缺失**，不是隔离破损；
+    两者都该 SKIP，但必须写明是哪一个，否则报告读者分不清门坏没坏。
+    """
+    if not daemon_ok:
+        return "容器沙箱不可用（docker daemon 未运行）"
+    if not image_ok:
+        return f"镜像 {image} 不在本地（docker pull {image} 后复跑）"
+    return None
 
 
 def build_argv(command, workdir=None, image=DEFAULT_IMAGE, network=False,

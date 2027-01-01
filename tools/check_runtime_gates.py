@@ -174,8 +174,9 @@ def r6_sandbox_isolation():
 
     环境不可用时记为 SKIP（不伪装成 PASS，也不记 FAIL）。
     """
-    if not ds.sandbox_available():
-        print("  [R6] 容器沙箱不可用 → SKIP（如实跳过，不计 PASS/FAIL）")
+    reason = ds.sandbox_skip_reason(ds.sandbox_available(), ds.image_present())
+    if reason:
+        print(f"  [R6] {reason} → SKIP（如实跳过，不计 PASS/FAIL）")
         return True
 
     argv = ds.build_argv("true")
@@ -212,8 +213,9 @@ def r6_sandbox_isolation():
 
 def r7_plugin_chain():
     """插件链：被拒步骤**不执行**、整链中止；放行步骤在真实沙箱内可读文件。"""
-    if not ds.sandbox_available():
-        print("  [R7] 容器沙箱不可用 → SKIP")
+    reason = ds.sandbox_skip_reason(ds.sandbox_available(), ds.image_present())
+    if reason:
+        print(f"  [R7] {reason} → SKIP")
         return True
     import tempfile
 

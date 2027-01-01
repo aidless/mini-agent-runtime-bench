@@ -1,5 +1,5 @@
 name: SAST
-true:
+on:
   push:
     branches:
     - main
@@ -7,10 +7,14 @@ true:
   pull_request: null
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   gitleaks:
+    timeout-minutes: 30
     permissions:
-      security-events: write
       id-token: write
     runs-on: ubuntu-latest
     steps:
