@@ -26,6 +26,8 @@ import subprocess
 
 __all__ = [
     "DEFAULT_IMAGE",
+    "image_present",
+    "sandbox_skip_reason",
     "docker_skip_reason",
     "local_image_present",
     "run_in_sandbox",
@@ -47,18 +49,32 @@ def sandbox_available():
         return False
 
 
-def local_image_present(image=DEFAULT_IMAGE):
-    """True when the daemon is up and ``image`` is already local. Never pulls."""
-    if not sandbox_available():
-        return False
+def image_present(image=DEFAULT_IMAGE, timeout=10):
+    """镜像是否已在本地。缺席时 docker 会隐式 pull，卡满 timeout 才失败——必须先探。"""
     try:
-        p = subprocess.run(
-            ["docker", "image", "inspect", "--format", "{{.Id}}", image],
-            capture_output=True, text=True, timeout=10,
-        )
-        return p.returncode == 0 and bool((p.stdout or "").strip())
+        p = subprocess.run(["docker", "image", "inspect", image],
+                           capture_output=True, text=True, timeout=timeout)
+        return p.returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
+
+
+def sandbox_skip_reason(daemon_ok, image_ok, image=DEFAULT_IMAGE):
+    """纯函数：None=可跑；否则给出跳过原因（带补救命令）。
+
+    「daemon 不可用」与「镜像不在本地」都是**前置条件缺失**，不是隔离破损；
+    两者都该 SKIP，但必须写明是哪一个，否则报告读者分不清门坏没坏。
+    """
+    if not daemon_ok:
+        return "容器沙箱不可用（docker daemon 未运行）"
+    if not image_ok:
+        return f"镜像 {image} 不在本地（docker pull {image} 后复跑）"
+    return None
+
+
+def local_image_present(image=DEFAULT_IMAGE):
+    """Return whether the local daemon has this image without pulling."""
+    return sandbox_available() and image_present(image)
 
 
 def docker_skip_reason(image=DEFAULT_IMAGE):
@@ -82,7 +98,7 @@ def docker_skip_reason(image=DEFAULT_IMAGE):
 def build_argv(command, workdir=None, image=DEFAULT_IMAGE, network=False,
                memory=MEMORY, pids=PIDS, user="nobody"):
     """构造加固后的 docker 运行参数（纯函数，便于门禁断言其加固项）。"""
-    argv = ["docker", "run", "--rm",
+    argv = ["docker", "run", "--rm", "--pull=never",
             "--network", "none" if not network else "bridge",
             "--read-only",
             "--tmpfs", "/tmp:rw,size=16m,noexec",
