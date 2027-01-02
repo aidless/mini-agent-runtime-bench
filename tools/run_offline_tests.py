@@ -6,6 +6,7 @@ from __future__ import annotations
 import importlib.util
 import sys
 import traceback
+from unittest import SkipTest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -15,6 +16,7 @@ TESTS = ROOT / "tests"
 def main() -> int:
     failed = []
     ran = 0
+    skipped = 0
     for path in sorted(TESTS.glob("test_*.py")):
         spec = importlib.util.spec_from_file_location(path.stem, path)
         if spec is None or spec.loader is None:
@@ -31,6 +33,9 @@ def main() -> int:
             ran += 1
             try:
                 fn()
+            except SkipTest as exc:
+                skipped += 1
+                print(f"SKIP {path.name}::{name}: {exc}")
             except Exception:
                 failed.append(f"{path.name}::{name}\n{traceback.format_exc()}")
     if failed:
@@ -38,7 +43,10 @@ def main() -> int:
         for item in failed:
             print(item)
         return 1
-    print(f"PASS offline tests: {ran} passed")
+    if ran == skipped:
+        print("FAIL offline tests: no tests executed")
+        return 1
+    print(f"PASS offline tests: {ran - skipped} passed, {skipped} skipped")
     return 0
 
 
