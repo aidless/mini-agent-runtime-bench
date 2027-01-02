@@ -24,8 +24,15 @@
 import os
 import subprocess
 
-__all__ = ["DEFAULT_IMAGE", "image_present", "run_in_sandbox",
-            "sandbox_available", "sandbox_skip_reason"]
+__all__ = [
+    "DEFAULT_IMAGE",
+    "image_present",
+    "sandbox_skip_reason",
+    "docker_skip_reason",
+    "local_image_present",
+    "run_in_sandbox",
+    "sandbox_available",
+]
 
 DEFAULT_IMAGE = "nvidia/cuda:12.6.0-base-ubuntu24.04"
 DEFAULT_TIMEOUT = 20
@@ -65,10 +72,33 @@ def sandbox_skip_reason(daemon_ok, image_ok, image=DEFAULT_IMAGE):
     return None
 
 
+def local_image_present(image=DEFAULT_IMAGE):
+    """Return whether the local daemon has this image without pulling."""
+    return sandbox_available() and image_present(image)
+
+
+def docker_skip_reason(image=DEFAULT_IMAGE):
+    """Why container gates cannot run, or None when they can.
+
+    Offline checks must not pull. A missing daemon or a missing local image
+    is a skip reason, not a pass.
+    """
+    if not sandbox_available():
+        return (
+            "docker daemon not available; offline check does not start a "
+            "daemon and does not pull"
+        )
+    if not local_image_present(image):
+        return (
+            f"local image {image} is not present; offline check does not pull"
+        )
+    return None
+
+
 def build_argv(command, workdir=None, image=DEFAULT_IMAGE, network=False,
                memory=MEMORY, pids=PIDS, user="nobody"):
     """构造加固后的 docker 运行参数（纯函数，便于门禁断言其加固项）。"""
-    argv = ["docker", "run", "--rm",
+    argv = ["docker", "run", "--rm", "--pull=never",
             "--network", "none" if not network else "bridge",
             "--read-only",
             "--tmpfs", "/tmp:rw,size=16m,noexec",

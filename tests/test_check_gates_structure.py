@@ -6,7 +6,7 @@ check_gates.py 的 main() 依赖真实 git 仓库，没法在单测里造漂移�
 import sys
 from pathlib import Path
 
-import pytest
+from unittest import SkipTest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
@@ -47,7 +47,7 @@ def test_repo_expected_set_matches_tracked_files():
 
     repo = Path(__file__).resolve().parents[1]
     if not (repo / ".git").exists():
-        pytest.skip(
+        raise SkipTest(
             "not a git checkout (tarball/export without .git); tracked-files check needs git index"
         )
     tracked = subprocess.run(["git", "ls-files"], cwd=repo, capture_output=True,
